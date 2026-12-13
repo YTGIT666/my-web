@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hello World</title>
+  <!-- 注意：title 会在 script.js 的 applyConfig() 中被配置里的 title 覆盖 -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!--
+    页面结构（自上而下）：
+      1. 左上角设置键         -> 打开空壳面板
+      2. 主界面               -> 标题、提示文字、点我/重置按钮
+      3. 暗语输入弹窗         -> 点满 N 次后出现
+      4. 图片弹窗             -> 暗语正确后显示
+      5. 错误弹窗             -> 暗语错误时提示
+      6. 空壳面板             -> 掩护面板，内含隐藏入口「也」字
+      7. 设置面板             -> 连点「也」3 次后出现，可在线修改全部内容
+    所有弹窗默认带 hidden，由 script.js 统一控制显隐。
+  -->
+
+  <!-- ============ 1. 左上角设置键 ============ -->
+  <button id="settings-btn" class="settings-link" type="button" title="打开设置" aria-label="设置" aria-haspopup="dialog" aria-controls="blank-modal">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor">
+      <path d="M19.14 12.94a7.6 7.6 0 0 0 .06-.94 7.6 7.6 0 0 0-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.63l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.1 7.1 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.43h-3.84a.5.5 0 0 0-.5.43l-.36 2.54a7.1 7.1 0 0 0-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.65 8.85a.5.5 0 0 0 .12.63l2.03 1.58a7.6 7.6 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.63l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96c.5.38 1.05.7 1.63.94l.36 2.54a.5.5 0 0 0 .5.43h3.84a.5.5 0 0 0 .5-.43l.36-2.54c.58-.24 1.13-.56 1.63-.94l2.39.96a.5.5 0 0 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.63l-2.03-1.58ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/>
+    </svg>
+  </button>
+
+  <!-- ============ 2. 主界面 ============ -->
+  <main>
+    <!-- 标题与提示文字由配置渲染，见 script.js 的 applyConfig() -->
+    <h1 id="site-title">Hello World</h1>
+    <!-- aria-live：文字变化时读屏会自动播报 -->
+    <p id="msg" aria-live="polite">这是一个最小网页模板。</p>
+
+    <div class="actions">
+      <button id="btn" type="button">点我</button>
+      <button id="reset-btn" class="secondary" type="button">重置</button>
+    </div>
+  </main>
+
+  <!-- ============ 3. 暗语输入弹窗 ============ -->
+  <div id="prompt-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="prompt-title" hidden>
+    <!-- data-close：点击遮罩即关闭（script.js 统一监听） -->
+    <div class="modal-backdrop" data-close></div>
+
+    <!-- 用表单包裹，方便回车提交与浏览器校验 -->
+    <form id="prompt-form" class="modal-body prompt-body" autocomplete="off">
+      <h2 id="prompt-title">请输入暗语</h2>
+      <label class="prompt-hint" id="prompt-hint" for="prompt-input">请输入暗语：</label>
+      <input id="prompt-input" type="text" placeholder="在这里输入…">
+      <!-- 就地错误提示：暗语为空时显示，不清空用户输入 -->
+      <p id="prompt-error" class="prompt-error" role="alert" hidden></p>
+
+      <div class="prompt-actions">
+        <button type="button" id="prompt-cancel" class="secondary">取消</button>
+        <button type="submit">确定</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ============ 4. 图片弹窗（暗语正确后显示） ============ -->
+  <div id="image-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="image-caption" hidden>
+    <div class="modal-backdrop" data-close></div>
+
+    <figure class="modal-body image-body">
+      <button id="image-close" class="modal-close" type="button" aria-label="关闭">×</button>
+      <!-- src / alt / figcaption 均由配置决定，可在设置面板中替换 -->
+      <img id="image" src="timetable.jpg" alt="当前周课表·按班级">
+      <figcaption id="image-caption">当前周课表·按班级</figcaption>
+    </figure>
+  </div>
+
+  <!-- ============ 5. 错误弹窗（暗语错误时显示） ============ -->
+  <div id="error-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="error-title" hidden>
+    <div class="modal-backdrop" data-close></div>
+
+    <div class="modal-body error-body">
+      <button id="error-close" class="modal-close" type="button" aria-label="关闭">×</button>
+
+      <!-- 装饰性图标，对读屏隐藏 -->
+      <p class="error-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M12 7.5v5.5M12 16.2v.3"/>
+        </svg>
+      </p>
+
+      <h2 id="error-title">进不来吧，杂鱼</h2>
+      <p id="error-text" class="error-text">你输入的暗语不正确，进度已重置。</p>
+      <button id="error-ok" type="button">知道了</button>
+    </div>
+  </div>
+
+  <!-- ============ 6.1 连点重置键的整蛊提示 ============ -->
+  <div id="reset-tip-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="reset-tip-title" hidden>
+    <div class="modal-backdrop" data-close></div>
+
+    <div class="modal-body reset-tip-body">
+      <button id="reset-tip-close" class="modal-close" type="button" aria-label="关闭">×</button>
+      <h2 id="reset-tip-title">会坏掉的</h2>
+      <button id="reset-tip-ok" type="button">好吧</button>
+    </div>
+  </div>
+
+  <!-- ============ 6.2 连点重置 10 次的放行提示（独立弹窗） ============ -->
+  <div id="relent-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="relent-title" hidden>
+    <div class="modal-backdrop" data-close></div>
+
+    <div class="modal-body relent-body">
+      <button id="relent-close" class="modal-close" type="button" aria-label="关闭">×</button>
+      <h2 id="relent-title">真拿你没办法</h2>
+      <!-- 点“好”后再展示暗语正确后的图片界面 -->
+      <button id="relent-ok" type="button">好吧</button>
+    </div>
+  </div>
+
+  <!-- ============ 6. 空壳面板（隐藏入口的掩护） ============ -->
+  <!--
+    设置键点开后看到的就是它：看起来什么都没有。
+    真正的入口是下面这行文字里的「也」字——连点 3 次才进入设置面板。
+    「也」字特意不加重音样式，保持与周围文字一致。
+  -->
+  <div id="blank-modal" class="modal" role="dialog" aria-modal="true" aria-label="设置" hidden>
+    <div class="modal-backdrop" data-close></div>
+
+    <div class="modal-body blank-body">
+      <button id="blank-close" class="modal-close" type="button" aria-label="关闭">×</button>
+      <p class="blank-hint">这里什么<span id="ye-trigger" class="ye-trigger" role="button" tabindex="0" title="也">也</span>没有</p>
+    </div>
+  </div>
+
+  <!-- ============ 7. 设置面板（连点「也」3 次后出现） ============ -->
+  <!--
+    表单说明：
+      - 每个输入项的 name 必须与 config.js 中 DEFAULTS 的字段名一致
+      - script.js 会按 name 自动回填与读取，新增配置项无需改这里以外的逻辑
+      - 占位符 {count} / {code} 在渲染时被替换成实际值
+  -->
+  <div id="settings-modal" class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+    <div class="modal-backdrop" data-close></div>
+
+    <form id="settings-form" class="modal-body settings-body" novalidate>
+      <!-- 头部：标题 + 关闭按钮（固定不滚动） -->
+      <header class="settings-head">
+        <h2 id="settings-title">设置</h2>
+        <button id="settings-close" class="modal-close" type="button" aria-label="关闭">×</button>
+      </header>
+
+      <!-- 内容区：可滚动 -->
+      <div class="settings-content">
+        <h3>页面基础</h3>
+
+        <div class="field">
+          <label for="f-title">页面标题</label>
+          <input id="f-title" name="title" type="text" placeholder="Hello World">
+        </div>
+
+        <div class="field">
+          <label for="f-message">首页提示文字</label>
+          <textarea id="f-message" name="message" rows="2" placeholder="这是一个最小网页模板。"></textarea>
+        </div>
+
+        <h3>暗语与触发次数</h3>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="f-secretCode">暗语内容</label>
+            <input id="f-secretCode" name="secretCode" type="text" placeholder="666">
+          </div>
+
+          <div class="field">
+            <!-- min=1 + script.js 中的 setCustomValidity 双重校验 -->
+            <label for="f-popupAt">第几次点击弹出</label>
+            <input id="f-popupAt" name="popupAt" type="number" min="1" step="1" placeholder="8">
+          </div>
+        </div>
+
+        <h3>弹窗文案</h3>
+        <p class="hint">占位符：<code>{count}</code> = 点击次数，<code>{code}</code> = 输入的暗语。</p>
+
+        <div class="field">
+          <label for="f-promptTitle">输入框弹窗标题</label>
+          <input id="f-promptTitle" name="promptTitle" type="text" placeholder="你已经点了 {count} 次！">
+        </div>
+
+        <div class="field">
+          <label for="f-promptHint">输入框提示文字</label>
+          <input id="f-promptHint" name="promptHint" type="text" placeholder="请输入暗语：">
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="f-successMessage">暗语正确提示</label>
+            <input id="f-successMessage" name="successMessage" type="text" placeholder="暗语正确！你点了 {count} 次。">
+          </div>
+
+          <div class="field">
+            <label for="f-errorMessage">暗语错误提示</label>
+            <input id="f-errorMessage" name="errorMessage" type="text" placeholder="进不来吧，杂鱼">
+          </div>
+
+          <div class="field">
+            <label for="f-emptyError">暗语为空提示</label>
+            <input id="f-emptyError" name="emptyError" type="text" placeholder="暗语不能为空。">
+          </div>
+
+          <div class="field">
+            <label for="f-cancelMessage">取消输入提示</label>
+            <input id="f-cancelMessage" name="cancelMessage" type="text" placeholder="已取消输入。">
+          </div>
+        </div>
+
+        <h3>弹窗图片</h3>
+
+        <div class="field">
+          <!-- 选择文件后转为 DataURL 存入 pendingImage，保存时才写入配置 -->
+          <label for="f-imageFile">上传图片替换</label>
+          <input id="f-imageFile" type="file" accept="image/*">
+          <p class="hint">建议先用压缩过的图片（小于 1.5MB）。</p>
+        </div>
+
+        <div class="field">
+          <label for="f-image">或填写图片地址</label>
+          <input id="f-image" name="image" type="text" placeholder="timetable.jpg">
+        </div>
+
+        <div class="field">
+          <label for="f-imageCaption">图片说明</label>
+          <input id="f-imageCaption" name="imageCaption" type="text" placeholder="当前周课表·按班级">
+        </div>
+
+        <!-- 图片实时预览 -->
+        <figure class="preview">
+          <img id="image-preview" src="" alt="图片预览">
+          <figcaption>图片预览</figcaption>
+        </figure>
+
+        <!-- 保存结果提示（成功 / 失败 / 提示） -->
+        <p id="settings-status" class="status" role="status" aria-live="polite"></p>
+      </div>
+
+      <!-- 底部：恢复默认（默认 type=button，避免意外提交）+ 保存 -->
+      <footer class="settings-foot">
+        <button type="button" id="settings-default" class="secondary">恢复默认</button>
+        <button type="submit" id="settings-save">保存</button>
+      </footer>
+    </form>
+  </div>
+
+  <!-- 配置层必须先于业务脚本加载（script.js 依赖 window.SiteConfig） -->
+  <script src="config.js?v=3"></script>
+  <script src="script.js?v=20"></script>
+</body>
+</html>
